@@ -100,34 +100,63 @@ Note: Aarti audio "Aarti Prarambh" button ke click se shuru hoti hai
 (browser autoplay policy) — pehle "Pravesh Karein" button dabana zaroori hai.
 
 ==================================================================
-Is build ka fix: LAPTOP/PC par "kahi kahi blur" wala masla
+IS BUILD KA FIX: LAPTOP/PC PAR "KAHI KAHI BLUR"
 ==================================================================
-Asal kaaran (mobile crisp kyun tha, laptop soft kyun):
-- Mobile "low" mode chalta hai: canvas = 1 CSS px = 3 device px (DPR 3),
-  isliye wahan har texture ka filter bilkul sharp (magnification < 1) hai.
-- Laptop "high" mode chalta hai: canvas 1.5x par render hota tha, LEKIN
-  saari procedural textures (marble floor, stone, damask, carpet, brocade)
-  sirf 256/512 px ki thin aur mesh par zyada repeat ke saath lagi thi.
-  Screen par ek texture pixel 2-7 render pixel se bada pad raha tha ->
-  GPU bilinear ne use smooth karke "dhundhla" bana diya. Yehi laptop ka
-  blur tha (khaas taur par floor, pillars, carpet, walls par).
+Asal kaaran (isko headless browser me measure karke pakda gaya):
+1. Laptop "high" mode me chalta hai, mobile "low" mode me.
+2. PerfMonitor bahut jaldi quality gira deta tha: 4 windows (10 second)
+   me fps 8 se neeche gire to quality "low" ho jaati thi. Purane laptop /
+   integrated graphics / video call ya doosre tabs khule hone par ye
+   aasani se ho jaata hai.
+3. LOW mode ka nuksan laptop par:
+   - DPR = min(devicePixelRatio, 2). Laptop ka devicePixelRatio 1 hota hai
+     -> canvas sirf 1x par render hota hai (retina phone par 2x, isliye
+     mobile par koi farak nahi padta).
+   - MSAA poora BAND (multisampling 0) -> edges aur patli cheezein
+     (jaali bars, pillars, railings, text) stair-step blur dikhte the
+     -> "kahi kahi blur".
+4. Iske upar procedural textures (marble floor, stone, damask, carpet,
+   brocade) sirf 256/512 px thin, aur mesh par 3-10 repeat ke saath lagi
+   thi -> ek texture pixel screen par 2-7 render pixel. Ye laptop par
+   floor/pillars/walls ka dhundhlapan tha (mobile par DPR 3 hone se har
+   texture pixel crisp rehta hai).
 
-Ab kya badla (sirf desktop/high mode par, mobile bilkul same):
-1. Procedural textures desktop par 2x resolution par bante hain
-   (stone 256->512, brocade/face/jali 512->1024, marble floor 1024->2048).
-   Mobile par purani hi sizes rehti hain (fast + waisi hi crisp).
-2. Scene ab desktop par 2x native resolution par render hota hai (pehle 1.5x),
-   yaani laptop screen ke har pixel ke liye 4 render pixel. Cap: DPR 3.25 aur
-   ~16 megapixel — 2560x1440 jaisi badi screen par bhi theek rehta hai.
-3. Throne spotlight ka shadow map 1024 -> 2048 (pillars/jaali ki shadow
-   seedhi seedhi, stair-step nahi).
-4. Reflection/environment bake 256 -> 512 (gold, marble sheen, gems saaf).
-5. 4x MSAA pehle jaisa hi hai (sirf high mode).
+Ab kya badla:
+- Desktop par quality girne se koi farak nahi padta: DPR kabhi 1x se
+  neeche nahi jaata aur MSAA 4x hamesha on rehta hai.
+  * high mode : DPR x 1.75  (laptop 1440x900 -> 2520x1575 = 4.0 MP)
+  * low mode  : DPR x 1.5   (pehle 1.0x tha)
+  * Cap: DPR 3.25 aur ~12 megapixel (retina laptop 1440x900@2x -> 3.04x,
+    tablet/bade desktop bhi theek).
+- Mobile ka behaviour bilkul pehle jaisa: low mode, DPR cap 2, MSAA off.
+  (mobile 390x844@3x -> 780x1688, exactly jaise pehle tha)
+- PerfMonitor ab sirf 5 windows lagataar 6 fps se neeche jaane par
+  quality girata hai (pehle 4 windows @ 8 fps) -> normal laptop par
+  quality "high" hi rehti hai.
+- Procedural textures desktop par 2x resolution par bante hain
+  (stone 256->512, brocade/face/jali 512->1024, marble floor 1024->2048).
+  Mobile par purani hi sizes (fast + waisi hi crisp).
+- Throne spotlight shadow map 1024 -> 2048, reflection/env bake 256 -> 512.
 
-Note: Agar kisi purane/slow laptop par ye bhaari pade, to page khud hi
-"low" mode par gir jaata hai (PerfMonitor sirf tab girta hai jab 8 fps se
-neeche 4 windows lagataar rahe) — us case mein bhi floor/wall sharp hi
-rahenge, kyunki blur ka asli kaaran texture resolution tha, DPR nahi.
+AGAR PROBLEM PHIR BHI DIKHE — ye ek baar karein:
+Site ke URL ke aakhir me  ?diag=1  lagakar kholein, jaise:
+   https://<username>.github.io/<repo>/?diag=1
+Screen ke nichle baaye kone me chhota panel aayega jisme ye dikhega:
+   quality: high ya low
+   dpr: 1.00 / 1.25 / 1.50 (browser zoom)
+   canvas buffer: 2520x1575
+   render scale: 1.75x
+   fps: 60
+Us panel ka screenshot bhej dein. Isse turant pata chal jayega:
+- agar "quality: low" likha ho -> quality giri hui hai (ab bhi image
+  sharp rahegi, par agar aisa hai to PerfMonitor aur kam karna hoga)
+- agar "render scale" 1.00x ke aas-paas ho -> DPR path me kuch aur wajah
+  hai (browser zoom / display scaling)
+- agar "fps" 20-30 se neeche ho -> CPU/GPU hi slow hai, tab scene ka
+  bloom/vignette halka karna hoga.
+Aur haan:  ?q=high  ya  ?q=low  URL me lagane se quality force bhi ki ja
+sakti hai (test karne ke liye).
 
 Deploy: pehle jaisa hi — repo ki purani index.html + assets/ ko in nayi
-files se replace karke commit karein, phir browser mein Ctrl+Shift+R.
+files se replace karke commit karein, phir browser me Ctrl+Shift+R
+(hard refresh) karein, taaki purani cached JS file na chale.
